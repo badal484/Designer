@@ -7,16 +7,17 @@ import { InlineError } from '../../components/ui/States';
 import { Spinner } from '../../components/ui/Spinner';
 import { ApiError, errorMessage } from '../../lib/api';
 import { cx } from '../../lib/cx';
+import { PHOTO_ACCEPT, PhotoError, preparePhoto } from '../../lib/photo';
 import { CATEGORIES, FORMALITY_LABELS, type Garment, type GarmentFields, type GarmentTags, SEASONS } from '../../lib/types';
 import { useDeleteGarment, useSaveGarment, useTagPhoto } from './queries';
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 // Lists are edited as comma-separated text and split on save.
-interface FormState extends Omit<GarmentFields, 'colors' | 'occasions' | 'category'> {
+interface FormState extends Omit<GarmentFields, 'colors' | 'occasions' | 'category' | 'price'> {
   category: GarmentFields['category'] | '';
   colors: string;
   occasions: string;
+  price: string;
 }
 
 const toForm = (garment?: Garment): FormState => ({
@@ -29,6 +30,7 @@ const toForm = (garment?: Garment): FormState => ({
   formality: garment?.formality ?? 3,
   brand: garment?.brand ?? '',
   notes: garment?.notes ?? '',
+  price: garment?.price == null ? '' : String(garment.price),
 });
 
 const splitList = (text: string) => [...new Set(text.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean))];
@@ -92,15 +94,14 @@ export function GarmentEditor({ garment, onClose }: { garment?: Garment; onClose
     });
   };
 
-  const choosePhoto = (file: File | undefined) => {
-    if (!file) return;
+  const choosePhoto = async (chosen: File | undefined) => {
+    if (!chosen) return;
     setPhotoError(null);
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setPhotoError('Choose a JPEG, PNG or WebP photo.');
-      return;
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError('That photo is over 5 MB. Choose a smaller one.');
+    let file: File;
+    try {
+      file = await preparePhoto(chosen);
+    } catch (err) {
+      setPhotoError(err instanceof PhotoError ? err.message : "That photo couldn't be used. Try another one.");
       return;
     }
     setPhoto({ file, url: URL.createObjectURL(file) });
@@ -128,6 +129,7 @@ export function GarmentEditor({ garment, onClose }: { garment?: Garment; onClose
           formality: form.formality,
           brand: form.brand,
           notes: form.notes,
+          price: form.price.trim() === '' ? null : Math.round(Number(form.price)),
           aiTagged: aiTags ? matchesTags(form, aiTags) : (garment?.aiTagged ?? false),
           ...(garment && removePhoto ? { removeImage: true } : {}),
         },
@@ -210,11 +212,11 @@ export function GarmentEditor({ garment, onClose }: { garment?: Garment; onClose
           <input
             ref={fileInput}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={PHOTO_ACCEPT}
             className="sr-only"
             tabIndex={-1}
             onChange={(event) => {
-              choosePhoto(event.target.files?.[0]);
+              void choosePhoto(event.target.files?.[0]);
               event.target.value = ''; // allow choosing the same file again
             }}
           />
@@ -340,7 +342,21 @@ export function GarmentEditor({ garment, onClose }: { garment?: Garment; onClose
             />
           </div>
 
-          <TextField label="Brand (optional)" value={form.brand} onChange={(event) => update('brand', event.target.value)} maxLength={60} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Brand (optional)" value={form.brand} onChange={(event) => update('brand', event.target.value)} maxLength={60} />
+            <TextField
+              label="Price paid, ₹ (optional)"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={1000000}
+              step={1}
+              value={form.price}
+              onChange={(event) => update('price', event.target.value)}
+              hint="Used for cost per wear in Insights."
+              error={fieldErrors.price}
+            />
+          </div>
           <TextArea label="Notes (optional)" value={form.notes} onChange={(event) => update('notes', event.target.value)} maxLength={500} placeholder="Fit, where you bought it, what it goes with…" />
 
           {save.isError && <InlineError>{errorMessage(save.error)}</InlineError>}
