@@ -2,7 +2,9 @@ import { fileTypeFromBuffer } from 'file-type';
 import multer from 'multer';
 import { badRequest } from '../lib/http-error.js';
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// Vercel functions accept request bodies up to 4.5 MB; the web app resizes
+// photos before upload, so real uploads are far smaller than this.
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const ALLOWED = new Map([
   ['image/jpeg', 'jpg'],
@@ -13,7 +15,7 @@ const ALLOWED = new Map([
 /** Accepts one file per request, held in memory until it has been checked. */
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 10, fieldSize: 64 * 1024 },
 });
 
 export interface CheckedImage {

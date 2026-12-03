@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import mongoose from 'mongoose';
 
 /** Where wardrobe photos live. Swap the implementation (e.g. S3, Cloudinary) without touching routes. */
 export interface ImageStore {
@@ -9,7 +10,13 @@ export interface ImageStore {
   read(key: string): Promise<Buffer>;
   /** Deleting a missing image is not an error. */
   remove(key: string): Promise<void>;
+  /** Deletes every image of one owner (account deletion). */
+  removeAllForOwner(ownerId: string): Promise<void>;
 }
+
+const assertOwnerId = (ownerId: string) => {
+  if (!/^[a-f0-9]{24}$/i.test(ownerId)) throw new Error('Invalid owner id.');
+};
 
 /** Stores photos on the local disk. Fine for development and a single server. */
 export class DiskImageStore implements ImageStore {
@@ -20,7 +27,7 @@ export class DiskImageStore implements ImageStore {
   }
 
   async save(ownerId: string, bytes: Buffer, extension: string): Promise<string> {
-    if (!/^[a-f0-9]{24}$/i.test(ownerId)) throw new Error('Invalid owner id.');
+    assertOwnerId(ownerId);
     if (!/^[a-z0-9]{2,5}$/.test(extension)) throw new Error('Invalid extension.');
     const key = `${ownerId}/${randomUUID()}.${extension}`;
     const file = this.resolve(key);
@@ -37,10 +44,64 @@ export class DiskImageStore implements ImageStore {
     await rm(this.resolve(key), { force: true });
   }
 
+  async removeAllForOwner(ownerId: string): Promise<void> {
+    assertOwnerId(ownerId);
+    await rm(this.resolve(ownerId), { recursive: true, force: true });
+  }
+
   // Keys come from our database, but check anyway that one can never point outside the store.
   private resolve(key: string): string {
     const file = path.resolve(this.root, key);
     if (!file.startsWith(this.root + path.sep)) throw new Error('Invalid image key.');
     return file;
+  }
+}
+
+/**
+ * Stores photos inside MongoDB with GridFS. Works on hosts without a
+ * persistent disk (Vercel, Render's free tier) and needs no extra service.
+ */
+export class GridFsImageStore implements ImageStore {
+  private bucket() {
+    const db = mongoose.connection.db;
+    if (!db) throw new Error('MongoDB is not connected.');
+    return new mongoose.mongo.GridFSBucket(db, { bucketName: 'images' });
+  }
+
+  async save(ownerId: string, bytes: Buffer, extension: string): Promise<string> {
+    assertOwnerId(ownerId);
+    const upload = this.bucket().openUploadStream(`${randomUUID()}.${extension}`, { metadata: { owner: ownerId } });
+    await new Promise<void>((resolve, reject) => {
+      upload.once('finish', () => resolve());
+      upload.once('error', reject);
+      upload.end(bytes);
+    });
+    return String(upload.id);
+  }
+
+  async read(key: string): Promise<Buffer> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of this.bucket().openDownloadStream(this.idOf(key))) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks);
+  }
+
+  async remove(key: string): Promise<void> {
+    try {
+      await this.bucket().delete(this.idOf(key));
+    } catch (err) {
+      if (!/FileNotFound|not found/i.test(String((err as Error).message))) throw err;
+    }
+  }
+
+  async removeAllForOwner(ownerId: string): Promise<void> {
+    assertOwnerId(ownerId);
+    const bucket = this.bucket();
+    const files = await bucket.find({ 'metadata.owner': ownerId }, { projection: { _id: 1 } }).toArray();
+    await Promise.all(files.map((file) => bucket.delete(file._id)));
+  }
+
+  private idOf(key: string) {
+    if (!/^[a-f0-9]{24}$/i.test(key)) throw new Error('Invalid image key.');
+    return new mongoose.Types.ObjectId(key);
   }
 }

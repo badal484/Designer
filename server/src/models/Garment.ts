@@ -14,6 +14,7 @@ const garmentSchema = new Schema(
     formality: { type: Number, min: FORMALITY.min, max: FORMALITY.max, default: 3 },
     brand: { type: String, trim: true, maxlength: 60, default: '' },
     notes: { type: String, trim: true, maxlength: 500, default: '' },
+    price: { type: Number, min: 0, default: null },
     // Where the photo is stored. Internal: clients get `imageUrl` instead.
     image: {
       type: new Schema({ key: { type: String, required: true }, mimeType: { type: String, required: true } }, { _id: false }),

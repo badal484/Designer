@@ -24,7 +24,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
   if (err instanceof multer.MulterError) {
-    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Photos can be at most 5 MB.' : 'The upload could not be read.';
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Photos can be at most 4 MB.' : 'The upload could not be read.';
     res.status(400).json({ error: message });
     return;
   }

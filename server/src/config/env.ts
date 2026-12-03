@@ -14,6 +14,10 @@ const envSchema = z
     CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
     GEMINI_API_KEY: z.string().default(''),
     GEMINI_MODEL: z.string().min(1).default('gemini-flash-latest'),
+    // Virtual try-on. Image models usually need billing enabled on the key.
+    GEMINI_IMAGE_MODEL: z.string().min(1).default('gemini-2.5-flash-image'),
+    // gridfs keeps photos in MongoDB (works on any host); disk uses UPLOAD_DIR.
+    IMAGE_STORE: z.enum(['gridfs', 'disk']).default('gridfs'),
     UPLOAD_DIR: z.string().min(1).default('uploads'),
   })
   .superRefine((env, ctx) => {
