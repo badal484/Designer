@@ -1,0 +1,18 @@
+{
+  "name": "styloom",
+  "private": true,
+  "description": "Styloom: an AI stylist for the clothes you already own.",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w server && npm run build -w client",
+    "test": "npm test -w server",
+    "lint": "npm run typecheck -w server && npm run lint -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}

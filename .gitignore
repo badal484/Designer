@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+
+# Secrets: only the .env.example templates are committed.
+.env
+.env.*
+!.env.example
+
+# Locally stored wardrobe photos (development image store)
+server/uploads/
+
+.DS_Store
+*.log
+.vscode/
+.idea/
