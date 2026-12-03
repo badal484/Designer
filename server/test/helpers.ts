@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 import { createApp } from '../src/app.js';
 import { type Ai, createAi, type ModelClient } from '../src/services/ai.js';
 import { DiskImageStore } from '../src/services/image-store.js';
+import type { Weather, WeatherService } from '../src/services/weather.js';
 
 /** A real 1×1 PNG. */
 export const PNG = Buffer.from(
@@ -56,10 +57,25 @@ export const apiError = (status: number) => Object.assign(new Error(`HTTP ${stat
 export const fakeAi = (client: ModelClient): Ai => createAi({ model: 'test-model', client, retryDelayMs: 1 });
 
 /** Builds the app with a temporary photo folder; call `cleanup` when done. */
-export async function buildApp(ai: Ai = createAi({ model: 'test-model' })) {
+export const SUNNY_PUNE: Weather = {
+  city: 'Pune',
+  country: 'India',
+  temperatureC: 31,
+  feelsLikeC: 33,
+  humidity: 40,
+  rainChance: 5,
+  condition: 'Clear sky',
+  season: 'summer',
+};
+
+/** Weather that never touches the network. */
+export const fakeWeather = (value: Weather | null = SUNNY_PUNE): WeatherService => ({ forCity: async () => value });
+
+/** Builds the app with a temporary photo folder and fake weather; call `cleanup` when done. */
+export async function buildApp(ai: Ai = createAi({ model: 'test-model' }), weather: WeatherService = fakeWeather()) {
   const dir = await mkdtemp(path.join(tmpdir(), 'styloom-test-'));
   const images = new DiskImageStore(dir);
-  return { app: createApp({ ai, images }), images, dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { app: createApp({ ai, images, weather }), images, dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
 /** Registers a user and returns an agent that keeps the session cookie. */
