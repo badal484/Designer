@@ -5,8 +5,15 @@ import { GuestOnly, RequireAuth } from './auth/guards';
 import { AppShell } from './components/AppShell';
 import { ApiError } from './lib/api';
 import { AuthPage } from './pages/AuthPage';
+import { Insights } from './pages/Insights';
 import { Landing } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
+import { Outfits } from './pages/Outfits';
+import { Planner } from './pages/Planner';
+import { Settings } from './pages/Settings';
+import { Shopping } from './pages/Shopping';
+import { Studio } from './pages/Studio';
+import { Stylist } from './pages/Stylist';
 import { Wardrobe } from './pages/Wardrobe';
 
 const queryClient = new QueryClient({
@@ -36,7 +43,16 @@ const router = createBrowserRouter([
       { path: '/register', element: <GuestOnly><AuthPage mode="register" /></GuestOnly> },
       {
         element: <RequireAuth><AppShell /></RequireAuth>,
-        children: [{ path: '/wardrobe', element: <Wardrobe /> }],
+        children: [
+          { path: '/wardrobe', element: <Wardrobe /> },
+          { path: '/outfits', element: <Outfits /> },
+          { path: '/planner', element: <Planner /> },
+          { path: '/stylist', element: <Stylist /> },
+          { path: '/studio', element: <Studio /> },
+          { path: '/insights', element: <Insights /> },
+          { path: '/shopping', element: <Shopping /> },
+          { path: '/settings', element: <Settings /> },
+        ],
       },
       { path: '*', element: <NotFound /> },
     ],

@@ -1,4 +1,4 @@
-import { CalendarDays, Lock, ScanLine, Sparkles } from 'lucide-react';
+import { CalendarDays, Lock, MessageCircle, Palette, ScanLine, ShoppingBag, Sparkles, Wand2 } from 'lucide-react';
 import { Link, Navigate } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { Logo } from '../components/Logo';
@@ -11,19 +11,39 @@ const FEATURES = [
     body: 'Photograph a piece and Styloom fills in the category, colours, season and occasion. You just check it.',
   },
   {
+    icon: Wand2,
+    title: 'Outfits for today',
+    body: 'Looks made only from clothes you own, for the occasion and your city’s live weather.',
+  },
+  {
+    icon: CalendarDays,
+    title: 'Plan the week',
+    body: 'Put outfits on a calendar, mark what you wore, and see cost per wear and what never leaves the shelf.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'A stylist on call',
+    body: 'Chat about what to wear. It knows your wardrobe, the weather and the colours that suit you.',
+  },
+  {
+    icon: Palette,
+    title: 'Your colours, your fit',
+    body: 'Find your colour palette from a selfie, get honest outfit feedback, and preview a piece on you.',
+  },
+  {
+    icon: ShoppingBag,
+    title: 'Shop with a budget',
+    body: 'Set a budget and get a prioritised list that fills the real gaps in your wardrobe.',
+  },
+  {
     icon: Sparkles,
     title: 'Built for Indian wardrobes',
-    body: 'Kurtas and sarees sit next to jeans and sneakers, and monsoon counts as a season.',
+    body: 'Kurtas and sarees sit next to jeans and sneakers, monsoon counts as a season, and prices are in rupees.',
   },
   {
     icon: Lock,
     title: 'Your photos stay yours',
-    body: 'Photos are never public links. Only you can open them, and only while signed in.',
-  },
-  {
-    icon: CalendarDays,
-    title: 'Coming next: outfits',
-    body: 'Outfit ideas from your own clothes, for the weather and the day you have planned.',
+    body: 'Photos are never public links, studio photos are never stored, and you can export or delete everything.',
   },
 ];
 
@@ -58,8 +78,8 @@ export function Landing() {
               what you <em className="text-indigo-600">already own.</em>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-ink-muted">
-              Styloom turns your closet into a searchable, AI-catalogued wardrobe, so getting dressed starts with what's on your shelf, not
-              what's in your cart.
+              Styloom catalogues your closet with AI, then plans outfits for the day and the weather, so getting dressed starts with what's on
+              your shelf, not what's in your cart.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/register" className={buttonClasses('primary', 'md')}>
