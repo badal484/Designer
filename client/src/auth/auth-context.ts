@@ -11,6 +11,7 @@ export interface AuthValue {
   user: User | null | undefined;
   signIn(credentials: Credentials): Promise<User>;
   signUp(details: Credentials & { name: string }): Promise<User>;
+  signInWithGoogle(credential: string): Promise<User>;
   signOut(): Promise<void>;
 }
 

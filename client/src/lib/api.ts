@@ -24,13 +24,15 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** Calls the Styloom API. The session cookie travels automatically (same origin). */
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+
+/** Calls the Styloom API. Uses cookies for session auth. */
 export async function api<T>(path: string, { method = 'GET', json, form, signal }: RequestOptions = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE}${path}`, {
       method,
-      credentials: 'same-origin',
+      credentials: API_BASE === '/api' ? 'same-origin' : 'include',
       headers: json === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: json === undefined ? form : JSON.stringify(json),
       signal,

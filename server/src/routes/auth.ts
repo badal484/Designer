@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
+import { OAuth2Client } from 'google-auth-library';
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { HttpError, unauthorized } from '../lib/http-error.js';
 import { endSession, startSession } from '../lib/session.js';
 import { currentUserId, requireAuth } from '../middleware/auth.js';
@@ -23,6 +25,10 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Enter your password.').max(128),
+});
+
+const googleSchema = z.object({
+  credential: z.string().min(1, 'Google credential is required.'),
 });
 
 export function authRouter(): Router {
@@ -48,8 +54,53 @@ export function authRouter(): Router {
   router.post('/login', authLimiter, async (req, res) => {
     const input = loginSchema.parse(req.body);
     const user = await User.findOne({ email: input.email }).select('+passwordHash');
-    const valid = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
+    const valid = user?.passwordHash ? await bcrypt.compare(input.password, user.passwordHash) : await bcrypt.compare(input.password, DUMMY_HASH);
     if (!user || !valid) throw unauthorized('Email or password is incorrect.');
+    startSession(res, String(user._id));
+    res.json({ user });
+  });
+
+  router.post('/google', authLimiter, async (req, res) => {
+    const { credential } = googleSchema.parse(req.body);
+    if (!env.GOOGLE_CLIENT_ID) {
+      throw new HttpError(500, 'Google OAuth is not configured on the server.');
+    }
+
+    const client = new OAuth2Client(env.GOOGLE_CLIENT_ID);
+    let payload;
+    try {
+      const ticket = await client.verifyIdToken({
+        idToken: credential,
+        audience: env.GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw unauthorized('Invalid or expired Google sign-in.');
+    }
+
+    const googleId = payload?.sub;
+    const googleEmail = payload?.email?.toLowerCase();
+    if (!googleId || !googleEmail) {
+      throw unauthorized('Google account details are incomplete.');
+    }
+
+    let user = await User.findOne({ googleId });
+    if (!user && payload?.email_verified) {
+      user = await User.findOne({ email: googleEmail });
+      if (user) {
+        user.googleId = googleId;
+        await user.save();
+      }
+    }
+
+    if (!user) {
+      user = await User.create({
+        name: payload?.name?.trim().slice(0, 60) || googleEmail.split('@')[0],
+        email: googleEmail,
+        googleId,
+      });
+    }
+
     startSession(res, String(user._id));
     res.json({ user });
   });

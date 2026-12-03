@@ -15,7 +15,7 @@ import { plannerRouter } from './routes/planner.js';
 import { studioRouter } from './routes/studio.js';
 import { wardrobeRouter } from './routes/wardrobe.js';
 import { type Ai, createAi } from './services/ai.js';
-import { DiskImageStore, GridFsImageStore, type ImageStore } from './services/image-store.js';
+import { DiskImageStore, GridFsImageStore, ImageKitImageStore, type ImageStore } from './services/image-store.js';
 import { createWeatherService, type WeatherService } from './services/weather.js';
 
 export interface AppDependencies {
@@ -24,10 +24,24 @@ export interface AppDependencies {
   weather?: WeatherService;
 }
 
+function defaultImageStore(): ImageStore {
+  if (
+    env.IMAGE_STORE === 'imagekit' ||
+    (env.IMAGEKIT_PUBLIC_KEY && env.IMAGEKIT_PRIVATE_KEY && env.IMAGEKIT_URL_ENDPOINT && env.IMAGE_STORE !== 'disk')
+  ) {
+    return new ImageKitImageStore({
+      publicKey: env.IMAGEKIT_PUBLIC_KEY,
+      privateKey: env.IMAGEKIT_PRIVATE_KEY,
+      urlEndpoint: env.IMAGEKIT_URL_ENDPOINT,
+    });
+  }
+  return env.IMAGE_STORE === 'disk' ? new DiskImageStore(env.UPLOAD_DIR) : new GridFsImageStore();
+}
+
 /** Builds the Express app. Dependencies can be swapped, which is how the tests run without Gemini. */
 export function createApp({
   ai = createAi({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL, imageModel: env.GEMINI_IMAGE_MODEL }),
-  images = env.IMAGE_STORE === 'disk' ? new DiskImageStore(env.UPLOAD_DIR) : new GridFsImageStore(),
+  images = defaultImageStore(),
   weather = createWeatherService(),
 }: AppDependencies = {}) {
   const app = express();

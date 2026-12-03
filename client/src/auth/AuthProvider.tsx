@@ -35,6 +35,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.setQueryData(ME_KEY, created);
         return created;
       },
+      async signInWithGoogle(credential) {
+        const { user: signedIn } = await api<{ user: User }>('/auth/google', { method: 'POST', json: { credential } });
+        queryClient.setQueryData(ME_KEY, signedIn);
+        return signedIn;
+      },
       async signOut() {
         await api('/auth/logout', { method: 'POST' });
         // Drop every cached response so the next person sees nothing of this one.

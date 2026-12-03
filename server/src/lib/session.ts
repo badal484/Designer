@@ -9,7 +9,7 @@ const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 // other sites from sending it on cross-site POSTs (CSRF).
 const cookieOptions: CookieOptions = {
   httpOnly: true,
-  sameSite: 'lax',
+  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
   secure: env.NODE_ENV === 'production',
   path: '/',
 };

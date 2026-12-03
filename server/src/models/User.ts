@@ -28,8 +28,9 @@ const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 60 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    googleId: { type: String, unique: true, sparse: true },
     // Never returned by queries unless explicitly selected with +passwordHash.
-    passwordHash: { type: String, required: true, select: false },
+    passwordHash: { type: String, required: false, select: false },
     // Used for weather-aware suggestions.
     city: { type: String, trim: true, maxlength: 60, default: '' },
     palette: { type: paletteSchema, default: null },

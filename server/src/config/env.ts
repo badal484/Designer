@@ -12,12 +12,16 @@ const envSchema = z
     JWT_SECRET: z.string().min(32).default(DEV_JWT_SECRET),
     // Comma-separated list of origins allowed to call the API with cookies.
     CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+    GOOGLE_CLIENT_ID: z.string().default(''),
     GEMINI_API_KEY: z.string().default(''),
     GEMINI_MODEL: z.string().min(1).default('gemini-flash-latest'),
     // Virtual try-on. Image models usually need billing enabled on the key.
     GEMINI_IMAGE_MODEL: z.string().min(1).default('gemini-2.5-flash-image'),
-    // gridfs keeps photos in MongoDB (works on any host); disk uses UPLOAD_DIR.
-    IMAGE_STORE: z.enum(['gridfs', 'disk']).default('gridfs'),
+    // imagekit uses ImageKit CDN; gridfs keeps photos in MongoDB; disk uses UPLOAD_DIR.
+    IMAGE_STORE: z.enum(['gridfs', 'disk', 'imagekit']).default('gridfs'),
+    IMAGEKIT_PUBLIC_KEY: z.string().default(''),
+    IMAGEKIT_PRIVATE_KEY: z.string().default(''),
+    IMAGEKIT_URL_ENDPOINT: z.string().default(''),
     UPLOAD_DIR: z.string().min(1).default('uploads'),
   })
   .superRefine((env, ctx) => {

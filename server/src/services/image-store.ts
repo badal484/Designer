@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import ImageKit from 'imagekit';
 import mongoose from 'mongoose';
 
 /** Where wardrobe photos live. Swap the implementation (e.g. S3, Cloudinary) without touching routes. */
@@ -103,5 +104,60 @@ export class GridFsImageStore implements ImageStore {
   private idOf(key: string) {
     if (!/^[a-f0-9]{24}$/i.test(key)) throw new Error('Invalid image key.');
     return new mongoose.Types.ObjectId(key);
+  }
+}
+
+export interface ImageKitConfig {
+  publicKey: string;
+  privateKey: string;
+  urlEndpoint: string;
+}
+
+/** Stores photos in ImageKit. Works on serverless/ephemeral hosts (Render, Vercel). */
+export class ImageKitImageStore implements ImageStore {
+  private readonly client: ImageKit;
+
+  constructor(config: ImageKitConfig) {
+    this.client = new ImageKit(config);
+  }
+
+  async save(ownerId: string, bytes: Buffer, extension: string): Promise<string> {
+    assertOwnerId(ownerId);
+    if (!/^[a-z0-9]{2,5}$/.test(extension)) throw new Error('Invalid extension.');
+    const result = await this.client.upload({
+      file: bytes,
+      fileName: `${randomUUID()}.${extension}`,
+      folder: `/styloom/${ownerId}`,
+      useUniqueFileName: false,
+    });
+    return result.filePath;
+  }
+
+  async read(key: string): Promise<Buffer> {
+    const url = this.client.url({ path: key });
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Could not read stored image (HTTP ${response.status}).`);
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  async remove(key: string): Promise<void> {
+    const files = await this.client.listFiles({
+      path: path.posix.dirname(key),
+      name: path.posix.basename(key),
+      limit: 1,
+    });
+    const file = files[0];
+    if (file && 'fileId' in file) {
+      await this.client.deleteFile(file.fileId);
+    }
+  }
+
+  async removeAllForOwner(ownerId: string): Promise<void> {
+    assertOwnerId(ownerId);
+    try {
+      await this.client.deleteFolder(`/styloom/${ownerId}`);
+    } catch {
+      // Folder may not exist if the user never uploaded any photos.
+    }
   }
 }

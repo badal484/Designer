@@ -1,3 +1,4 @@
+import { GoogleLogin } from '@react-oauth/google';
 import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/useAuth';
@@ -9,7 +10,7 @@ import { ApiError, errorMessage } from '../lib/api';
 
 /** Sign-in and sign-up share one layout; `mode` decides which. */
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [name, setName] = useState('');
@@ -79,6 +80,36 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               {isRegister ? 'Create account' : 'Sign in'}
             </Button>
           </form>
+
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-ink-muted">
+                <div className="h-px flex-1 bg-line" />
+                <span>or</span>
+                <div className="h-px flex-1 bg-line" />
+              </div>
+              <div className="flex justify-center">
+                <GoogleLogin
+                  onSuccess={async (response) => {
+                    if (!response.credential) return;
+                    setSubmitting(true);
+                    setError(null);
+                    try {
+                      await signInWithGoogle(response.credential);
+                      navigate(from ?? '/wardrobe', { replace: true });
+                    } catch (err) {
+                      setError(err);
+                      setSubmitting(false);
+                    }
+                  }}
+                  onError={() => setError(new Error('Google sign-in was cancelled or failed.'))}
+                  text={isRegister ? 'signup_with' : 'continue_with'}
+                  shape="pill"
+                  width="320"
+                />
+              </div>
+            </>
+          )}
 
           <p className="mt-6 text-sm text-ink-muted">
             {isRegister ? 'Already have an account? ' : 'New to Styloom? '}
