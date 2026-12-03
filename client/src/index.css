@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+/*
+ * Styloom design tokens. Every component uses these names, never raw values,
+ * so the whole look can change from this one place.
+ * Text colours meet WCAG AA (4.5:1) on both `canvas` and `surface`.
+ */
+@theme {
+  --color-canvas: #fbf8f3;
+  --color-surface: #ffffff;
+  --color-sunken: #f3eee6;
+  --color-line: #e5ddd0;
+  --color-line-strong: #cfc4b3;
+
+  --color-ink: #1f1b16;
+  --color-ink-muted: #5c544a;
+  --color-ink-subtle: #6f665b;
+
+  /* Indigo dye: primary actions and links. */
+  --color-indigo-50: #eef0fb;
+  --color-indigo-100: #dde1f6;
+  --color-indigo-600: #2b3486;
+  --color-indigo-700: #222a6e;
+
+  /* Saffron: decorative accents only, never text on light backgrounds. */
+  --color-saffron-300: #f3c77d;
+  --color-saffron-500: #e8a33d;
+
+  --color-danger-50: #fdf0ef;
+  --color-danger-600: #b42318;
+  --color-success-600: #1f7a4d;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+
+  --shadow-card: 0 1px 2px rgb(31 27 22 / 0.06), 0 1px 1px rgb(31 27 22 / 0.04);
+  --shadow-raised: 0 12px 32px -12px rgb(31 27 22 / 0.25), 0 2px 6px rgb(31 27 22 / 0.06);
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-600);
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: rgb(31 27 22 / 0.45);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
