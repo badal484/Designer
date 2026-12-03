@@ -1,11 +1,14 @@
 import { type Request, Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { badRequest, notFound } from '../lib/http-error.js';
+import { notFound } from '../lib/http-error.js';
+import { fieldsOf } from '../lib/multipart.js';
 import { currentUserId, requireAuth } from '../middleware/auth.js';
 import { createAiLimiter } from '../middleware/rate-limit.js';
 import { checkImage, imageUpload } from '../middleware/upload.js';
 import { Garment } from '../models/Garment.js';
+import { Outfit } from '../models/Outfit.js';
+import { OutfitPlan } from '../models/OutfitPlan.js';
 import { CATEGORIES, FORMALITY, SEASONS } from '../models/wardrobe.js';
 import type { Ai } from '../services/ai.js';
 import type { ImageStore } from '../services/image-store.js';
@@ -24,6 +27,8 @@ const garmentSchema = z.object({
   formality: z.number().int().min(FORMALITY.min).max(FORMALITY.max).default(3),
   brand: z.string().trim().max(60).default(''),
   notes: z.string().trim().max(500).default(''),
+  // What it cost, in rupees; used for cost per wear.
+  price: z.number().min(0).max(10_000_000).nullable().default(null),
   aiTagged: z.boolean().default(false),
 });
 
@@ -37,6 +42,7 @@ const garmentUpdateSchema = z.object({
   formality: z.number().int().min(FORMALITY.min).max(FORMALITY.max),
   brand: z.string().trim().max(60),
   notes: z.string().trim().max(500),
+  price: z.number().min(0).max(10_000_000).nullable(),
   aiTagged: z.boolean(),
   removeImage: z.boolean(),
 }).partial();
@@ -47,20 +53,6 @@ const listQuerySchema = z.object({
 });
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * Multipart requests can only carry strings, so the item's fields travel as
- * one JSON string in `data` next to the photo. JSON requests send them directly.
- */
-function fieldsOf(req: Request): unknown {
-  const data: unknown = req.body?.data;
-  if (typeof data !== 'string') return req.body ?? {};
-  try {
-    return JSON.parse(data);
-  } catch {
-    throw badRequest('The item details could not be read.');
-  }
-}
 
 function findOwned(req: Request) {
   const id = req.params.id;
@@ -145,6 +137,17 @@ export function wardrobeRouter({ ai, images }: { ai: Ai; images: ImageStore }): 
     const item = await Garment.findOneAndDelete({ _id: id, owner: currentUserId(req) });
     if (!item) throw notFound('Item not found.');
     discard(item.image?.key);
+
+    // Saved outfits drop the piece; outfits left with nothing are removed,
+    // along with any days they were planned but not yet worn.
+    const owner = currentUserId(req);
+    await Outfit.updateMany({ owner, items: item._id }, { $pull: { items: item._id } });
+    const empty = await Outfit.find({ owner, items: { $size: 0 } }).select('_id');
+    if (empty.length) {
+      const ids = empty.map((outfit) => outfit._id);
+      await OutfitPlan.deleteMany({ owner, outfit: { $in: ids }, worn: false });
+      await Outfit.deleteMany({ owner, _id: { $in: ids } });
+    }
     res.status(204).end();
   });
 
